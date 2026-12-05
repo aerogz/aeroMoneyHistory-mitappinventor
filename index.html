@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Transaction History</title>
+  <style>
+    :root {
+      --bg-color: #141414;
+      --text-color: #f0f0f0;
+      --date-color: #a0a0a0;
+      --up-color: #2e8b57;
+      --down-color: #e05252;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: 16px;
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    .date-header {
+      text-align: right;
+      font-size: 0.85rem;
+      color: var(--date-color);
+      margin-top: 22px;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .date-header:first-child {
+      margin-top: 4px;
+    }
+
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 4px;
+      font-size: 1.15rem;
+    }
+
+    .item-title {
+      word-break: break-word;
+      padding-right: 12px;
+    }
+
+    .arrow {
+      font-weight: bold;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .arrow-up {
+      color: var(--up-color);
+    }
+
+    .arrow-down {
+      color: var(--down-color);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--date-color);
+      margin-top: 40px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app"></div>
+
+  <script>
+    function renderData(input) {
+      const container = document.getElementById('app');
+      container.innerHTML = '';
+
+      // Parse stringified JSON if passed as a string from MIT App Inventor
+      let data = typeof input === 'string' ? JSON.parse(input) : input;
+
+      if (!data || !Array.isArray(data.History) || data.History.length === 0) {
+        container.innerHTML = '<div class="empty-state">No transactions yet</div>';
+        return;
+      }
+
+      const currency = data.Currency || '';
+      let lastRenderedDate = null;
+
+      data.History.forEach(item => {
+        // Deduplicate consecutive dates
+        if (item.date && item.date !== lastRenderedDate) {
+          const dateEl = document.createElement('div');
+          dateEl.className = 'date-header';
+          dateEl.textContent = item.date;
+          container.appendChild(dateEl);
+          lastRenderedDate = item.date;
+        }
+
+        const priceNum = Number(item.price) || 0;
+        const isNegative = priceNum < 0;
+        const absPrice = Math.abs(priceNum);
+
+        const row = document.createElement('div');
+        row.className = 'item-row';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'item-title';
+        titleEl.textContent = `${item.title} (${currency}${absPrice})`;
+
+        const arrowEl = document.createElement('span');
+        arrowEl.className = `arrow ${isNegative ? 'arrow-down' : 'arrow-up'}`;
+        arrowEl.textContent = isNegative ? '↓' : '↑';
+
+        row.appendChild(titleEl);
+        row.appendChild(arrowEl);
+        container.appendChild(row);
+      });
+    }
+
+    // Dual-support: Automatically listen to MIT App Inventor's WebViewStringChange
+    if (window.AppInventor) {
+      const initialString = window.AppInventor.getWebViewString();
+      if (initialString) renderData(initialString);
+    }
+
+    // Preview data when opened directly in a browser (overwritten once MIT sends data)
+    renderData({
+      Currency: "£",
+      History: [
+        { title: "Tea", price: -2, date: "24 october 2026" },
+        { title: "Thing", price: 6, date: "24 october 2026" },
+        { title: "Given", price: 2, date: "24 october 2026" },
+        { title: "Tea", price: -2, date: "23 october 2026" },
+        { title: "Thing", price: 6, date: "23 october 2026" },
+        { title: "Given", price: 2, date: "23 october 2026" }
+      ]
+    });
+  </script>
+</body>
+</html>
