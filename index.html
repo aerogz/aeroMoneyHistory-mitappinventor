@@ -81,11 +81,42 @@
   <div id="app"></div>
 
   <script>
+    const MONTHS = {
+      january: 1, jan: 1,
+      february: 2, feb: 2,
+      march: 3, mar: 3,
+      april: 4, apr: 4,
+      may: 5,
+      june: 6, jun: 6,
+      july: 7, jul: 7,
+      august: 8, aug: 8,
+      september: 9, sep: 9, sept: 9,
+      october: 10, oct: 10,
+      november: 11, nov: 11,
+      december: 12, dec: 12
+    };
+
+    // Strip any accidental "/" and parse "24 october 2026" into a comparable number (YYYYMMDD)
+    function cleanDateString(rawDate) {
+      if (!rawDate) return '';
+      return String(rawDate).replace(/\//g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function getDateSortValue(cleanDate) {
+      const parts = cleanDate.toLowerCase().split(' ');
+      if (parts.length < 3) return 0;
+
+      const day = parseInt(parts[0], 10) || 0;
+      const month = MONTHS[parts[1]] || parseInt(parts[1], 10) || 0;
+      const year = parseInt(parts[2], 10) || 0;
+
+      return (year * 10000) + (month * 100) + day;
+    }
+
     function renderData(input) {
       const container = document.getElementById('app');
       container.innerHTML = '';
 
-      // Parse stringified JSON if passed as a string from MIT App Inventor
       let data = typeof input === 'string' ? JSON.parse(input) : input;
 
       if (!data || !Array.isArray(data.History) || data.History.length === 0) {
@@ -94,16 +125,30 @@
       }
 
       const currency = data.Currency || '';
+
+      // Clean dates and sort newest first (Year -> Month -> Day)
+      const sortedHistory = data.History
+        .map(item => {
+          const cleanDate = cleanDateString(item.date);
+          return {
+            ...item,
+            cleanDate,
+            sortKey: getDateSortValue(cleanDate)
+          };
+        })
+        .sort((a, b) => b.sortKey - a.sortKey);
+
       let lastRenderedDate = null;
 
-      data.History.forEach(item => {
-        // Deduplicate consecutive dates
-        if (item.date && item.date !== lastRenderedDate) {
+      sortedHistory.forEach(item => {
+        // Deduplicate date headers (case-insensitive check so "24 October 2026" and "24 october 2026" group together)
+        const normalizedDate = item.cleanDate.toLowerCase();
+        if (item.cleanDate && normalizedDate !== lastRenderedDate) {
           const dateEl = document.createElement('div');
           dateEl.className = 'date-header';
-          dateEl.textContent = item.date;
+          dateEl.textContent = item.cleanDate;
           container.appendChild(dateEl);
-          lastRenderedDate = item.date;
+          lastRenderedDate = normalizedDate;
         }
 
         const priceNum = Number(item.price) || 0;
@@ -115,7 +160,7 @@
 
         const titleEl = document.createElement('span');
         titleEl.className = 'item-title';
-        titleEl.textContent = `${item.title} (${currency}${absPrice})`;
+        titleEl.textContent = `${item.title} (${currency}${absPrice.toLocaleString()})`;
 
         const arrowEl = document.createElement('span');
         arrowEl.className = `arrow ${isNegative ? 'arrow-down' : 'arrow-up'}`;
@@ -137,10 +182,10 @@
     renderData({
       Currency: "£",
       History: [
-        { title: "Tea", price: -2, date: "24 october 2026" },
+        { title: "Tea", price: -2, date: "23 october 2026" },
         { title: "Thing", price: 6, date: "24 october 2026" },
         { title: "Given", price: 2, date: "24 october 2026" },
-        { title: "Tea", price: -2, date: "23 october 2026" },
+        { title: "Tea", price: -2, date: "24 october 2026" },
         { title: "Thing", price: 6, date: "23 october 2026" },
         { title: "Given", price: 2, date: "23 october 2026" }
       ]
